@@ -1,98 +1,185 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# User Service (NestJS + TypeORM + PostgreSQL)
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+**Purpose:** authentication & user management for `customer`, `seller`, and `admin` roles.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+---
 
-## Description
+## Features
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- User registration (`POST /auth/register`)
+- Login / token issuance (`POST /auth/login`) — returns JWT
+- Email uniqueness enforced (DB + runtime)
+- Password hashing with **bcrypt**
+- Role support: `customer`, `seller`, `admin`
+- TypeORM entities for Postgres
+- Validation via `class-validator`
+- Logging with NestJS `Logger`
 
-## Project setup
+---
 
-```bash
-$ npm install
-```
+## Quickstart (local)
 
-## Compile and run the project
+### Prerequisites
+
+- Node.js 18+
+- npm / pnpm / yarn
+- PostgreSQL running locally
+
+### Install
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+git clone <your-repo-url>
+cd user-service
+npm install
 ```
 
-## Run tests
+### Environment
+
+Create `.env`:
+
+```
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASS=postgres
+DB_NAME=user_service
+JWT_SECRET=supersecretkey
+JWT_EXPIRES_IN=1h
+PORT=3001
+BCRYPT_SALT_ROUNDS=10
+```
+
+### Run (dev)
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npm run start:dev
 ```
 
-## Deployment
+App will run on `http://localhost:3001`.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+---
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+## Database / TypeORM
+
+Entity: `User` (UUID primary key)
+
+- `id: uuid`
+- `name: string`
+- `email: string` (unique)
+- `password: string` (hashed)
+- `role: enum('customer','seller','admin')`
+- `createdAt`, `updatedAt`
+
+> Use `synchronize: true` for development only. Apply migrations in production.
+
+---
+
+## API Endpoints
+
+- `POST /auth/register` — register user
+- `POST /auth/login` — login, returns `access_token`
+- `GET /users/:id` — get basic profile (protected)
+- `PUT /users/:id` — update profile (protected)
+
+> Protected endpoints require `Authorization: Bearer <token>` (JWT issued by login).
+
+---
+
+## JWT & Security
+
+- JWT signed with `JWT_SECRET` (HMAC) or private key (RS256).
+- API Gateway verifies tokens to avoid extra calls to User Service.
+- Passwords hashed with **bcrypt**.
+- Use short-lived tokens + refresh tokens for sessions.
+- Optional: token blacklist in Redis or refresh tokens in DB for logout/revoke.
+
+---
+
+## Validation & Errors
+
+- DTO validation via `class-validator`.
+- Example 400 response:
+
+```json
+{
+  "message": [
+    "email must be an email",
+    "password must be longer than or equal to 6 characters"
+  ],
+  "error": "Bad Request",
+  "statusCode": 400
+}
+```
+
+---
+
+## Logger
+
+- Logs important events (signup, login success/failure, duplicates) using NestJS `Logger`.
+- Can be replaced with Winston/Logstash in production.
+
+---
+
+## Testing
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+npm run test
+npm run test:watch
+npm run test:e2e
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+---
 
-## Resources
+## Scripts
 
-Check out a few resources that may come in handy when working with NestJS:
+```json
+{
+  "start": "node dist/main.js",
+  "start:dev": "nest start --watch",
+  "build": "nest build",
+  "lint": "eslint \"src/**/*.ts\" --fix",
+  "test": "jest",
+  "test:e2e": "jest --config ./test/jest-e2e.json"
+}
+```
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+---
 
-## Support
+## Notes
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+- **Do not** store secrets in source. Use environment variables or secret managers.
+- Turn off `synchronize: true` in production; use migrations.
+- Prefer RSA signing for multi-service JWT verification.
+- Restrict admin creation via migration or admin-only endpoint.
 
-## Stay in touch
+---
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+## Example curl commands
+
+Register:
+
+```bash
+curl -X POST http://localhost:3001/auth/register \
+ -H "Content-Type: application/json" \
+ -d '{"name":"John","email":"john@example.com","password":"strongpassword","role":"customer"}'
+```
+
+Login:
+
+```bash
+curl -X POST http://localhost:3001/auth/login \
+ -H "Content-Type: application/json" \
+ -d '{"email":"john@example.com","password":"strongpassword"}'
+```
+
+Get profile:
+
+```bash
+curl -H "Authorization: Bearer <TOKEN>" http://localhost:3001/users/<USER_ID>
+```
+
+---
 
 ## License
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+MIT — adapt & reuse.
